@@ -29,10 +29,19 @@ const MAX_DAYS_AHEAD = 200;
 export async function ensureCurricula() {
   const list = await db.getAll('curricula');
   if (list.length) return list;
-  return importBundledUnits();
+  try {
+    return await importBundledUnits();
+  } catch (err) {
+    // アプリに単元一覧が入っていないときは、設定画面で units.json を選んで読み込んでもらう
+    console.warn('[plan] 単元一覧がまだありません', err);
+    return [];
+  }
 }
 
-/** アプリに入っている単元一覧（data/units.json）を読み込んで保存する */
+/**
+ * アプリに入っている単元一覧（data/units.json）を読み込んで保存する。
+ * 一度読み込めば IndexedDB に入るので、オフライン用のキャッシュ（sw.js）には入れていない。
+ */
 export async function importBundledUnits() {
   let res;
   try {

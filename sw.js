@@ -30,7 +30,6 @@ const APP_FILES = [
   './js/plan-core.js',
   './js/plan.js',
   './js/plan-view.js',
-  './data/units.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
