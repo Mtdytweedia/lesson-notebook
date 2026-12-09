@@ -144,6 +144,7 @@
     ...
   ],
   skippedItemIds: [],          // 「飛ばす」にした項目
+  priorItemIds: [],            // アプリを使い始める前に終わっていた項目（進度画面の「開始位置」で決める。時数は計画どおりで数える）
   pins: { 'e_zzz': '2026-12-15_p2' },   // 任意：この枠はこのコマに固定する（entryId → lessonId）
   updatedAt
 }
@@ -155,6 +156,17 @@
 | 分ける（続きにする） | その項目の枠を 1 つ足す |
 | 飛ばす | その項目の枠を全部消し、`skippedItemIds` に入れる |
 | テスト返しなどを入れる | その位置に `kind: 'event'` の枠を入れる（以降は自動で 1 コマずつ下がる） |
+| この時間で項目を終える | その項目の、この枠より後ろの（未実施の）枠を消す |
+| 開始位置を決める | それより前の項目の枠を消し、`priorItemIds` に入れる |
+
+### 予定の当てはめ方（js/plan.js・js/plan-core.js）
+
+- 当てはめ始めるのは「いちばん新しい `done` の授業記録」の次のコマから（記録がなければ今日から）。
+- `status: 'cancelled'`（しなかった）のコマは飛ばす → その時間の予定は次の授業へ下がる。
+- 学期の終わり（`settings.termEnd`）までに入りきらない枠は「学期内に入らない」と表示する。
+- 祝日（`js/holidays.js`）は `getDaySchedule` で「その日全体なし」になる。祝日に授業をするときはコマごとの変更で入れ直す。
+- 前の授業のチェックを忘れたまま後の授業にチェックすると、前のコマを「した／しなかった」のどちらにするか聞く（順番がずれないため）。
+- 画面から使う関数：`getPlanForRange(from, to)`、`setLessonDone(date, period, done)`、`setLessonCancelled(date, period)`、`getLessonPlan`、`getProgress`、`ops.*`。
 
 ## lessons（授業記録）
 
@@ -162,7 +174,7 @@
 {
   id: '2026-12-09_p3',        // lessonId(date, period)。1 コマ 1 件
   date: '2026-12-09', period: 3, classId: '3-4',
-  status: 'done',             // 'done'＝実施した / 'cancelled'＝しなかった（チェックを外した）
+  status: 'done',             // 'done'＝実施した / 'cancelled'＝授業をしなかった / null＝まだ（チェックを外した、手書きだけある など）
   queueEntryIds: ['e_xxx'],   // この時間に終えた予定の枠（予定機能で入れる）
   eventId: null,              // 行事などのときの EVENT_PRESETS の id
   memo: '',                   // 短い文字メモ（任意。基本は手書き）
@@ -173,6 +185,7 @@
 
 - 「この授業をした」にチェック → `status: 'done'` で保存。チェックの時点で、その時間の予定の枠を `queueEntryIds` に入れる。
 - 実際の時数 ＝ その項目の枠を含む `done` の授業記録の数。
+- 手書き・写真のために記録を作るときは `status: null` にする（`'cancelled'` にすると予定が次へ下がってしまう）。
 
 ## inks（手書きメモ）
 

@@ -8,6 +8,7 @@
 
 import * as db from './db.js';
 import { weekdayOf, addDays, validateSlot } from './schema.js';
+import { holidayName } from './holidays.js';
 
 /** 設定を読む（なければエラー） */
 async function loadSettings() {
@@ -56,6 +57,10 @@ export async function getDaySchedule(date, opts = {}) {
   if (dayOverride) {
     dayNote = dayOverride.slot?.label || dayOverride.reason || '時間割変更';
     slots = slots.map((s) => ({ period: s.period, kind: 'none', label: dayNote, source: 'override' }));
+  } else if (holidayName(date)) {
+    // 2') 祝日は授業なし（holidays.js の一覧）。授業をする日は、コマごとの変更で入れ直せる
+    dayNote = holidayName(date);
+    slots = slots.map((s) => ({ period: s.period, kind: 'none', label: dayNote, source: 'holiday' }));
   }
 
   // 3) コマごとの変更で上書きする（基本より多い時限＝7時間目なども追加できる）
