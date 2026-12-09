@@ -239,3 +239,23 @@ main:has(.cal-view) { max-width: 1280px; }
 /* 使い始める前の過ぎた授業（注意はしない） */
 .chip.st-past { background: #f9fafb; color: var(--gray); }
 .dot.st-past { background: #e5e7eb; }
+
+/* ---------- 同期（js/sync/sync-view.js） ---------- */
+.sync-view h1 { margin-bottom: 12px; }
+.sync-button { width: 100%; min-height: 64px; font-size: 1.2rem; font-weight: bold; background: var(--blue); color: #fff; border-color: var(--blue); margin: 8px 0; }
+.sync-button:disabled { background: #9ca3af; border-color: #9ca3af; }
+.sync-warn { color: #b45309; font-weight: bold; }
+.sync-log { margin: 8px 0; padding-left: 0; list-style: none; font-size: 0.9rem; }
+.sync-log li { padding: 4px 0; border-bottom: 1px dashed var(--line); white-space: pre-wrap; }
+.sync-log .log-done { color: #15803d; }
+.sync-log .log-run { color: var(--blue); }
+.sync-log .log-warn { color: #b45309; }
+.sync-log .log-error { color: #dc2626; font-weight: bold; }
+.sync-done { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px 12px; }
+.sync-links { display: flex; gap: 16px; flex-wrap: wrap; }
+.sync-links a { display: inline-flex; align-items: center; min-height: 48px; }
+.sync-more { margin-top: 8px; }
+.sync-more summary { min-height: 40px; display: flex; align-items: center; color: var(--gray); cursor: pointer; }
+.sync-field { display: block; margin: 8px 0; }
+.sync-field input { display: block; width: 100%; min-height: 48px; font: inherit; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; margin-top: 4px; }
+.sync-view code { word-break: break-all; background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
