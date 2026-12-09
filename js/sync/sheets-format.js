@@ -423,7 +423,7 @@ export function lessonsToRows(lessons, ctx) {
     const link = ctx.folderLinks.get(l.id) || '';
     rows.push([
       l.date, l.period, safeText(cls?.name || l.classId),
-      l.status === 'done' ? '✓' : (l.status === 'cancelled' ? 'しなかった' : ''),
+      l.status === 'done' ? '✓' : (l.status === 'cancelled' ? 'しなかった' : 'まだ'),
       safeText(content), safeText(ev), safeText(l.memo || ''),
       (l.inkIds || []).length, (l.photoIds || []).length,
       link ? `=HYPERLINK("${link}","開く")` : '',
@@ -452,7 +452,10 @@ export function progressToRows({ classes, queues, curricula, lessons }) {
     const chapters = [...new Map(cur.items.map((it) => [it.chapterNo, it])).values()];
     for (const ch of chapters) {
       const planned = ch.chapterHours ?? cur.items.filter((it) => it.chapterNo === ch.chapterNo).reduce((s, it) => s + (it.plannedHours || 0), 0);
-      const actual = done.filter((l) => (l.queueEntryIds || []).some((eid) => entryChapter.get(eid) === ch.chapterNo)).length;
+      // 使い始める前に終わっていた項目（priorItemIds）は、計画どおりの時数で数える
+      const prior = (q.priorItemIds || []).map((id) => itemsById.get(id)).filter((it) => it?.chapterNo === ch.chapterNo)
+        .reduce((sum, it) => sum + (it.plannedHours || 0), 0);
+      const actual = prior + done.filter((l) => (l.queueEntryIds || []).some((eid) => entryChapter.get(eid) === ch.chapterNo)).length;
       const remaining = (q.entries || []).filter((e) => entryChapter.get(e.entryId) === ch.chapterNo && !doneEntryIds.has(e.entryId)).length;
       const skippedCount = (q.skippedItemIds || []).filter((id) => itemsById.get(id)?.chapterNo === ch.chapterNo).length;
       rows.push([cls.name, chapterLabel(ch), planned, actual, actual - planned, remaining, skippedCount || '']);

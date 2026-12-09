@@ -12,9 +12,22 @@ const MAX_SIDE = 2400; // 画像の長い辺の最大（大きすぎると送る
 
 /**
  * 手書き 1 ページ → PNG の Blob
+ * 手書き機能（js/ink.js）に inkToPngBlob があれば、タブレットと同じ描き方になるようにそれを使う。
+ * なければ（手書き機能がまだ入っていない版など）、下の簡単な描き方を使う。
  * @param {object} ink  inks ストアの 1 件
  */
 export async function renderInkToPng(ink) {
+  try {
+    const inkModule = await import('../ink.js');
+    if (typeof inkModule.inkToPngBlob === 'function') return await inkModule.inkToPngBlob(ink, 1600);
+  } catch (err) {
+    console.warn('[sync] js/ink.js の画像化が使えないので、同期用の描き方を使います', err?.message);
+  }
+  return renderSimple(ink);
+}
+
+/** 同期用の簡単な描き方 */
+async function renderSimple(ink) {
   const w = Number(ink.width) || 1600;
   const h = Number(ink.height) || 2263;
   const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
