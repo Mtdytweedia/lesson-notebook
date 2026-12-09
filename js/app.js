@@ -23,7 +23,7 @@ import { renderLessonPlanCard, renderProgress, renderChanges } from './plan-view
 import { importBundledUnits } from './plan.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.1.1';
+export const APP_VERSION = '0.1.2';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
