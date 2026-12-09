@@ -2,6 +2,8 @@
 *.pdf
 *backup*.json
 units.json
+# 読み取った単元一覧はアプリに入れる（2026-12-09 ユーザー決定。PDF は入れない）
+!data/units.json
 .env
 credentials*.json
 node_modules/
