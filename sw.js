@@ -9,7 +9,7 @@
 //   変えないと、タブレットは古いファイルを使い続けます。
 // =============================================================
 
-const CACHE_VERSION = 'v0.3.0';
+const CACHE_VERSION = 'v0.4.0';
 const CACHE_NAME = `lesson-notebook-${CACHE_VERSION}`;
 
 // キャッシュするファイルの一覧（ファイルを増やしたらここにも書き足す）
@@ -18,6 +18,7 @@ const APP_FILES = [
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
+  './css/ink-photo.css',
   './css/plan.css',
   './js/app.js',
   './js/db.js',
@@ -29,6 +30,9 @@ const APP_FILES = [
   './js/plan-bridge.js',
   './js/day-view.js',
   './js/calendar-view.js',
+  './js/lesson-record.js',
+  './js/ink.js',
+  './js/photos.js',
   // 予定機能
   './js/holidays.js',
   './js/plan-core.js',

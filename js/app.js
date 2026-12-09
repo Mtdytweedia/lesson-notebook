@@ -23,9 +23,11 @@ import { renderCalendarView } from './calendar-view.js';
 import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLE } from './default-data.js';
 import { renderLessonPlanCard, renderProgress, renderChanges } from './plan-view.js';
 import { importBundledUnits } from './plan.js';
+import { mountInkEditor } from './ink.js';
+import { mountPhotos } from './photos.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
@@ -259,13 +261,13 @@ async function renderLesson(date, period) {
       <div class="card" id="plan-card"><p class="loading">予定を読み込み中…</p></div>
 
       <div class="card">
-        <h2>手書きメモ</h2>
-        <p class="placeholder">ペンで書けるノートがここに入ります（手書き機能で追加）。</p>
+        <h2>板書の写真</h2>
+        <div id="photo-area"></div>
       </div>
 
       <div class="card">
-        <h2>板書の写真</h2>
-        <p class="placeholder">写真を撮って保存できるようになります（写真機能で追加）。</p>
+        <h2>手書きメモ</h2>
+        <div id="ink-area"></div>
       </div>
     </section>`;
 
@@ -275,6 +277,12 @@ async function renderLesson(date, period) {
   const planCard = document.getElementById('plan-card');
   const drawPlanCard = guard('この時間の予定の表示', () =>
     renderLessonPlanCard(planCard, date, period, cls || { id: slot.classId, name: slot.classId, tracksProgress: false }, () => drawPlanCard()));
+
+  // 手書きメモと写真（js/ink.js と js/photos.js）
+  const lessonInfo = { date, period, classId: slot.classId };
+  guard('手書きメモの準備', mountInkEditor)(document.getElementById('ink-area'), lessonInfo);
+  guard('写真の欄の準備', mountPhotos)(document.getElementById('photo-area'), lessonInfo);
+
   await drawPlanCard();
 }
 

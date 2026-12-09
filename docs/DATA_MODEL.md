@@ -174,7 +174,8 @@
 {
   id: '2026-12-09_p3',        // lessonId(date, period)。1 コマ 1 件
   date: '2026-12-09', period: 3, classId: '3-4',
-  status: 'done',             // 'done'＝実施した / 'cancelled'＝授業をしなかった / null＝まだ（チェックを外した、手書きだけある など）
+  status: 'done',             // 'done'＝実施した / 'cancelled'＝授業をしなかった（以降の予定は次へ下がる）
+                              // null＝まだ（チェックを外した／授業前に手書き・写真だけ付けたとき。js/lesson-record.js が作る）
   queueEntryIds: ['e_xxx'],   // この時間に終えた予定の枠（予定機能で入れる）
   eventId: null,              // 行事などのときの EVENT_PRESETS の id
   memo: '',                   // 短い文字メモ（任意。基本は手書き）
@@ -183,6 +184,7 @@
 }
 ```
 
+- 手書きや写真を足すと、記録がなければ `status: null` で作り、`inkIds` / `photoIds` に ID を足す（`lesson-record.js` の `linkToLesson`。1 つの取引で読み書きするので、ほかの項目を消さない）。
 - 「この授業をした」にチェック → `status: 'done'` で保存。チェックの時点で、その時間の予定の枠を `queueEntryIds` に入れる。
 - 実際の時数 ＝ その項目の枠を含む `done` の授業記録の数。
 - 手書き・写真のために記録を作るときは `status: null` にする（`'cancelled'` にすると予定が次へ下がってしまう）。
@@ -190,6 +192,10 @@
 ## inks（手書きメモ）
 
 線をベクトル（点の並び）で保存する。あとで書き直せて、容量も小さい。同期のときに画像（PNG）にしてドライブへ送る。
+
+- 1 件＝1 ページ。座標はいつも横 1600 × 縦 2263（A4 たて）の紙の上の位置（`ink.js` の `PAGE_WIDTH` / `PAGE_HEIGHT`）。画面の大きさが変わっても同じに出る。
+- 消しゴムは「さわった線を丸ごと消す」方式なので、`tool: 'eraser'` の線は保存されない（保存されるのは `pen` と `marker`）。
+- 画像にするときは `ink.js` の `inkToPngBlob(ink, 横幅px)` を使う（同期スレッド用）。
 
 ```js
 {
