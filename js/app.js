@@ -6,6 +6,8 @@
 //   #/calendar/2026-12      … カレンダー（月）
 //   #/lesson/2026-12-09/3   … 授業ページ（12/9 の 3 時間目）
 //   #/settings              … 設定
+//   #/plan/3-2              … 進度（予定機能。3-2 はクラスID）
+//   #/changes/2026-12-09    … その日の時間割の変更（予定機能）
 // こうしておくと、タブレットの「戻る」でも前の画面に戻れます。
 // =============================================================
 
@@ -19,11 +21,13 @@ import {
 import { renderDayView } from './day-view.js';
 import { renderCalendarView } from './calendar-view.js';
 import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLE } from './default-data.js';
+import { renderLessonPlanCard, renderProgress, renderChanges } from './plan-view.js';
+import { importBundledUnits } from './plan.js';
 import { mountInkEditor } from './ink.js';
 import { mountPhotos } from './photos.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.2.1';
+export const APP_VERSION = '0.4.0';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
@@ -58,6 +62,7 @@ async function start() {
       if (btn.dataset.nav === 'day') go(`#/day/${dayForSwitch(current)}`);
       if (btn.dataset.nav === 'calendar') go(`#/calendar/${lastDate.slice(0, 7)}`);
       if (btn.dataset.nav === 'settings') go('#/settings');
+      if (btn.dataset.nav === 'plan') go('#/plan');
     });
   });
 
@@ -169,6 +174,8 @@ function parseRoute() {
   if (name === 'calendar') return { name, month: parts[1] || today().slice(0, 7), date: `${parts[1] || today().slice(0, 7)}-01` };
   if (name === 'lesson') return { name, date: parts[1], period: Number(parts[2]) };
   if (name === 'settings') return { name };
+  if (name === 'plan') return { name, classId: parts[1] || null };
+  if (name === 'changes') return { name, date: parts[1] || today() };
   return { name: 'day', date: today() };
 }
 
@@ -187,6 +194,8 @@ async function render() {
     else if (route.name === 'calendar') await renderCalendar(route.month);
     else if (route.name === 'lesson') await renderLesson(route.date, route.period);
     else if (route.name === 'settings') await renderSettings();
+    else if (route.name === 'plan') await renderProgress(view, route.classId);
+    else if (route.name === 'changes') await renderChanges(view, route.date, classesById);
   } catch (err) {
     showError(`画面の表示（${route.name}）`, err);
     view.innerHTML = '<p class="empty">この画面を表示できませんでした。</p>';
@@ -241,10 +250,6 @@ async function renderLesson(date, period) {
     return;
   }
   const cls = classesById[slot.classId];
-  const id = lessonId(date, period);
-  const rec = await db.get('lessons', id);
-  const done = rec?.status === 'done';
-
   view.innerHTML = `
     <section class="lesson-view" style="--class-color:${cls?.color || '#999'}">
       <div class="date-nav">
@@ -252,15 +257,8 @@ async function renderLesson(date, period) {
       </div>
       <h1 class="lesson-title"><span class="class-badge">${esc(cls?.name || slot.classId)}</span> ${period}時間目</h1>
 
-      <div class="card">
-        <h2>この時間の内容</h2>
-        <p class="placeholder">単元一覧から選んだ予定がここに出ます（予定機能で追加）。</p>
-        <label class="check-big">
-          <input type="checkbox" id="done-check" ${done ? 'checked' : ''}>
-          この授業をした
-        </label>
-        <p class="saved-note" id="saved-note">${rec?.updatedAt ? `保存：${new Date(rec.updatedAt).toLocaleString('ja-JP')}` : ''}</p>
-      </div>
+      <!-- この時間の内容（予定・チェック・まとめる/分ける など）は plan-view.js が作る -->
+      <div class="card" id="plan-card"><p class="loading">予定を読み込み中…</p></div>
 
       <div class="card">
         <h2>板書の写真</h2>
@@ -275,23 +273,17 @@ async function renderLesson(date, period) {
 
   document.getElementById('back').onclick = () => go(`#/day/${date}`);
 
+  // 「この時間の内容」カード（予定機能）。チェックや予定の変更をしたら、このカードだけ描き直す
+  const planCard = document.getElementById('plan-card');
+  const drawPlanCard = guard('この時間の予定の表示', () =>
+    renderLessonPlanCard(planCard, date, period, cls || { id: slot.classId, name: slot.classId, tracksProgress: false }, () => drawPlanCard()));
+
   // 手書きメモと写真（js/ink.js と js/photos.js）
   const lessonInfo = { date, period, classId: slot.classId };
   guard('手書きメモの準備', mountInkEditor)(document.getElementById('ink-area'), lessonInfo);
   guard('写真の欄の準備', mountPhotos)(document.getElementById('photo-area'), lessonInfo);
 
-  // 「この授業をした」のチェック → すぐタブレットに保存する
-  document.getElementById('done-check').onchange = guard('授業記録の保存', async (e) => {
-    const old = (await db.get('lessons', id)) || {
-      id, date, period, classId: slot.classId,
-      queueEntryIds: [], eventId: null, memo: '',
-      inkIds: [], photoIds: [], createdAt: nowIso(),
-    };
-    const record = { ...old, status: e.target.checked ? 'done' : 'cancelled', updatedAt: nowIso() };
-    await db.put('lessons', record);
-    document.getElementById('saved-note').textContent = `保存しました：${new Date(record.updatedAt).toLocaleString('ja-JP')}`;
-    console.log('[app] 授業記録を保存', record);
-  });
+  await drawPlanCard();
 }
 
 // -------------------------------------------------------------
@@ -341,6 +333,7 @@ async function renderSettings() {
         <p>${curricula.length
           ? curricula.map((c) => `${c.grade}年：${c.items.length}項目`).join('　')
           : 'まだ読み込んでいません。'}</p>
+        <button type="button" id="units-bundled">アプリに入っている単元一覧を読み込む</button>
         <label class="file-button">単元一覧（units.json）を読み込む
           <input type="file" id="units-file" accept=".json,application/json" hidden>
         </label>
@@ -385,6 +378,13 @@ async function renderSettings() {
     }
     const records = splitUnitsByGrade(json);
     await db.putMany('curricula', records);
+    alert(`読み込みました：${records.map((r) => `${r.grade}年 ${r.items.length}項目`).join('、')}`);
+    render();
+  });
+
+  // アプリに入っている単元一覧（data/units.json）を読み込む
+  document.getElementById('units-bundled').onclick = guard('単元一覧の読み込み', async () => {
+    const records = await importBundledUnits();
     alert(`読み込みました：${records.map((r) => `${r.grade}年 ${r.items.length}項目`).join('、')}`);
     render();
   });

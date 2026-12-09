@@ -1,0 +1,66 @@
+/* =============================================================
+   plan.css  ―  予定機能（授業ページの予定・進度・時間割の変更）の見た目
+   ============================================================= */
+
+.tag.done { background: #dcfce7; color: #166534; }
+.hint { color: var(--gray); font-size: 0.85rem; }
+.warn { background: #fef3c7; color: #92400e; padding: 8px 12px; border-radius: 8px; }
+a.link-button {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  color: var(--blue); text-decoration: none; font-size: 0.85rem;
+}
+select { font: inherit; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+button.mini { min-height: 36px; padding: 0 10px; font-size: 0.8rem; }
+
+/* ---------- 授業ページ「この時間の内容」 ---------- */
+.plan-content { border-left: 4px solid var(--class-color, var(--blue)); padding: 4px 12px; margin-bottom: 8px; }
+.plan-content.event { border-left-color: #f59e0b; }
+.plan-chapter { color: var(--gray); font-size: 0.85rem; }
+.plan-item { font-size: 1.15rem; font-weight: bold; }
+.plan-contents { margin: 4px 0 0; padding-left: 1.2em; color: #374151; }
+.plan-cancelled { background: #f3f4f6; padding: 8px 12px; border-radius: 8px; }
+.plan-status-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.plan-ops summary { cursor: pointer; padding: 8px 0; color: var(--blue); }
+.op-buttons { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.op-event { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- 進度の画面 ---------- */
+.class-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.class-tab { border-left: 6px solid var(--class-color); }
+.class-tab.active { background: var(--class-color); color: #fff; }
+.progress-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.progress-table th, .progress-table td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: center; }
+.progress-table .ch-title, .progress-table tfoot td:first-child { text-align: left; }
+.progress-table small { display: block; color: var(--gray); font-size: 0.75rem; }
+.progress-table tfoot td { font-weight: bold; }
+.chapter-done { color: var(--gray); }
+.diff { font-weight: bold; padding: 2px 8px; border-radius: 999px; }
+.diff.plus { background: #fee2e2; color: #b91c1c; }
+.diff.minus { background: #dbeafe; color: #1d4ed8; }
+.diff.zero { background: #f3f4f6; color: var(--gray); }
+.upcoming { list-style: none; padding: 0; margin: 0; }
+.up-row {
+  display: grid; grid-template-columns: 9em 1fr auto; gap: 8px; align-items: center;
+  padding: 6px 0; border-bottom: 1px solid var(--line);
+}
+.up-row.event .up-what b { color: #b45309; }
+.up-row[hidden] { display: none; }
+.up-when { font-size: 0.85rem; }
+.up-when a { color: var(--blue); }
+.up-what small { display: block; color: var(--gray); font-size: 0.75rem; }
+.up-ops { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.overflow { color: #b91c1c; }
+.event-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #fffbeb; padding: 8px; border-radius: 8px; }
+.event-picker[hidden] { display: none; }
+.skipped { padding-left: 1.2em; }
+.skipped li { margin: 4px 0; }
+.wide-select { width: 100%; margin-bottom: 8px; }
+
+/* ---------- 時間割の変更 ---------- */
+.change-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.change-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; }
+.change-row .period { font-weight: bold; color: var(--gray); text-align: center; font-size: 1.2rem; }
+.change-row.changed select { border-color: #f59e0b; background: #fffbeb; }
+.range-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.range-row input[type="date"] { font: inherit; min-height: 44px; }
