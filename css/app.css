@@ -1,0 +1,128 @@
+/* =============================================================
+   app.css  ―  見た目
+   タブレットを指やペンで操作しやすいよう、ボタンを大きめにしています。
+   ============================================================= */
+
+:root {
+  --blue: #2563eb;
+  --gray: #6b7280;
+  --line: #e5e7eb;
+  --bg: #f8fafc;
+  --radius: 12px;
+  font-size: 18px;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, "Noto Sans JP", sans-serif;
+  background: var(--bg);
+  color: #111827;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit;
+  min-height: 48px;           /* 指で押しやすい高さ */
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+button:active { transform: scale(0.98); }
+button.small { min-height: 40px; font-size: 0.85rem; }
+h1 { font-size: 1.3rem; margin: 0; }
+h2 { font-size: 1rem; margin: 0 0 8px; color: #374151; }
+main { padding: 12px 16px 40px; max-width: 900px; margin: 0 auto; }
+.loading, .empty { color: var(--gray); text-align: center; padding: 40px 0; }
+
+/* ---------- 上のバー ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top));
+  background: #fff; border-bottom: 1px solid var(--line);
+}
+.view-switch { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.view-switch button { border: 0; border-radius: 0; min-width: 110px; }
+.topbar button.active { background: var(--blue); color: #fff; }
+.net-status { margin-left: auto; font-size: 0.8rem; }
+.net-status.online { color: #16a34a; }
+.net-status.offline { color: var(--gray); }
+
+/* ---------- エラーの帯・更新のお知らせ ---------- */
+.error-bar {
+  position: sticky; top: 0; z-index: 20;
+  background: #fee2e2; color: #991b1b; border-bottom: 2px solid #dc2626;
+  padding: 10px 16px; display: flex; gap: 12px; align-items: flex-start;
+}
+.error-bar[hidden], .update-bar[hidden] { display: none; }
+.error-text { flex: 1; margin: 0; white-space: pre-wrap; font: inherit; font-size: 0.9rem; }
+.error-buttons { display: flex; gap: 8px; }
+.update-bar { background: #dbeafe; padding: 8px 16px; display: flex; gap: 12px; align-items: center; }
+
+/* ---------- 日付の切り替え ---------- */
+.date-nav { display: flex; align-items: center; gap: 12px; margin: 8px 0 16px; }
+.date-nav h1 { flex: 1; text-align: center; }
+.day-note { background: #fef3c7; padding: 8px 12px; border-radius: 8px; }
+
+/* ---------- 1日表示のコマ ---------- */
+.slots { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.slot {
+  display: grid; grid-template-columns: 48px 1fr auto 24px; align-items: center; gap: 8px;
+  min-height: 64px; padding: 8px 12px;
+  background: #fff; border-radius: var(--radius); border: 1px solid var(--line);
+  border-left: 8px solid var(--class-color, #d1d5db);
+}
+.slot[role="button"] { cursor: pointer; }
+.slot .period { font-size: 1.4rem; font-weight: bold; color: var(--gray); text-align: center; }
+.slot .slot-title { font-weight: bold; }
+.slot .slot-sub { color: var(--gray); font-size: 0.85rem; }
+.slot .chev { color: var(--gray); font-size: 1.4rem; }
+.slot-free, .slot-none { opacity: 0.55; border-left-color: #e5e7eb; }
+.slot-other { border-left-color: #9ca3af; }
+.slot.is-done .slot-sub { color: #16a34a; font-weight: bold; }
+.tag { font-size: 0.7rem; background: #fde68a; padding: 2px 6px; border-radius: 6px; vertical-align: middle; }
+
+/* ---------- カレンダー ---------- */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-head { text-align: center; font-size: 0.8rem; color: var(--gray); }
+.cal-cell {
+  min-height: 72px; padding: 4px; text-align: left;
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  border-radius: 8px;
+}
+.cal-cell.blank { background: transparent; border: 0; }
+.cal-cell.today { border: 2px solid var(--blue); }
+.cal-cell.wd-sat .cal-day { color: #2563eb; }
+.cal-cell.wd-sun .cal-day { color: #dc2626; }
+.cal-dots, .legend { display: flex; flex-wrap: wrap; gap: 3px; }
+.cal-dots i, .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.cal-done { font-size: 0.75rem; color: #16a34a; }
+.legend { gap: 16px; margin-top: 12px; font-size: 0.85rem; }
+.legend i { margin-right: 4px; }
+
+/* ---------- 授業ページ ---------- */
+.lesson-title { margin-bottom: 12px; }
+.class-badge { background: var(--class-color); color: #fff; padding: 4px 12px; border-radius: 8px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+.placeholder { color: var(--gray); font-size: 0.9rem; }
+.check-big { display: flex; align-items: center; gap: 12px; font-size: 1.1rem; font-weight: bold; padding: 8px 0; }
+.check-big input { width: 32px; height: 32px; }
+.saved-note { color: #16a34a; font-size: 0.85rem; min-height: 1em; }
+
+/* ---------- 設定 ---------- */
+.settings-view h1 { margin: 8px 0 16px; }
+.tt-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.tt-table th, .tt-table td { border: 1px solid var(--line); padding: 6px; text-align: center; }
+.tt-table td.tt-lesson { border-left: 4px solid var(--class-color); font-weight: bold; }
+.tt-table td.tt-free, .tt-table td.tt-none { color: #9ca3af; }
+.hint { color: var(--gray); font-size: 0.85rem; }
+.counts { margin: 0 0 8px; }
+.file-button {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff;
+}
+.error-history { white-space: pre-wrap; font-size: 0.8rem; background: #f3f4f6; padding: 8px; }
+.danger { border-color: #fecaca; }
+.danger-button { color: #fff; background: #dc2626; border-color: #dc2626; }

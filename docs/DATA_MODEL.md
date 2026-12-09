@@ -1,0 +1,217 @@
+# データの形（全スレッド共通）
+
+このアプリが保存するデータの決まりです。予定機能・手書きと写真・画面・同期のどの作業も、この形に合わせます。
+形を変えるときは、この文書と `js/schema.js` の `SCHEMA_VERSION`、`js/db.js` の `DB_VERSION` と移行処理をいっしょに直します。
+
+## 基本のきまり
+
+- 保存先はタブレットのブラウザの中の **IndexedDB**（データベース名 `lesson-notebook`）。ネットがなくても読み書きできる。
+- 日付は `"2026-12-09"` の文字列（ローカル時刻）。`new Date("2026-12-09")` は使わず、`schema.js` の `fromDateStr` / `toDateStr` を使う。
+- 時刻（いつ保存したか）は ISO 形式の文字列（`nowIso()`）。
+- どのレコードにも `updatedAt` を入れる。同期は「最後に同期した時刻より `updatedAt` が新しいもの」を送る。
+- 生徒の個人情報（名前・出欠など）は、どのストアにも入れない。
+- 手で文字を書き込む欄はできるだけ作らない。行事などは `EVENT_PRESETS` から選ぶ。
+
+## ストア（入れ物）の一覧
+
+| ストア | key | 索引 | 中身 |
+|---|---|---|---|
+| `settings` | `id`（常に `'app'`） | | アプリの設定 1 件 |
+| `classes` | `id` | `grade` | 担当クラス |
+| `timetables` | `id` | | 基本の時間割（学期ごと） |
+| `overrides` | `id` | `date` | その日だけの時間割変更 |
+| `curricula` | `grade` | | 単元一覧（学年ごとに 1 件） |
+| `planQueues` | `classId` | | クラスごとの「予定の列」 |
+| `lessons` | `id` | `date`, `classId` | 授業記録（日付＋時限で 1 件） |
+| `inks` | `id` | `lessonId` | 手書きメモ（線のデータ） |
+| `photos` | `id` | `lessonId` | 板書写真（画像そのもの） |
+| `meta` | `key` | | 同期の記録など |
+
+---
+
+## settings（設定）
+
+```js
+{
+  id: 'app',
+  schemaVersion: 1,
+  termName: '2026年2期',
+  termStart: null,          // 学期の始まり "YYYY-MM-DD"（予定を並べる範囲に使う）
+  termEnd: null,            // 学期の終わり
+  activeTimetableId: '2026-2',
+  subjectLabel: '数学',
+  createdAt: '...'
+}
+```
+
+## classes（担当クラス）
+
+```js
+{ id: '1-4', name: '1年4組', grade: 1, tracksProgress: true, color: '#16a34a', sortOrder: 1, updatedAt }
+```
+
+- `grade` … どの学年の単元一覧を使うか。`null` なら単元一覧を使わない。
+- `tracksProgress` … `true` なら予定・進度を管理する。
+- 支援学級は `{ id: 'shien', name: '支援学級', grade: null, tracksProgress: false }`。時間割に出て、手書き・写真は残せるが、進度は管理しない（2026-12-09 に決定）。
+
+## timetables（基本の時間割）
+
+```js
+{
+  id: '2026-2', name: '2026年2期',
+  validFrom: null, validTo: null,     // 使う期間。両方あればその期間の日に優先して使う
+  days: {
+    mon: [ slot, slot, ... ],         // 配列の 1 番目が 1 時間目。長さ＝その曜日の時限数
+    tue: [...], wed: [...], thu: [...], fri: [...], sat: [], sun: []
+  },
+  updatedAt
+}
+```
+
+### slot（1 コマ）
+
+| kind | 意味 | ほかの項目 |
+|---|---|---|
+| `lesson` | 授業 | `classId` |
+| `other` | 会議・道徳・総合など | `label`（例：`'学年会'`） |
+| `free` | 空き | なし |
+| `none` | その時限がない | `label`（任意） |
+
+## overrides（その日だけの時間割変更）
+
+```js
+{
+  id: '2026-12-10_p3',     // overrideId(date, period)
+  date: '2026-12-10',
+  period: 3,               // 0 のときは「その日全体」（全コマを none にする。行事・休校など）
+  slot: { kind: 'lesson', classId: '3-3' },   // 置きかえるコマ（period 0 のときは { kind: 'none', label: '体育祭' }）
+  reason: '入れ替え',       // 任意
+  updatedAt
+}
+```
+
+- 1 日の時間割は `timetable.js` の `getDaySchedule(date)` で作る。順番は「基本 → その日全体の変更 → コマごとの変更」。
+- 基本より大きい時限（7 時間目など）も追加できる。
+- あるクラスの授業がある日・時限の一覧は `listClassOccurrences(classId, from, to)`。
+
+## curricula（単元一覧）
+
+単元一覧スレッドが作った `units.json` を学年ごとに分けて保存する（設定画面の「単元一覧を読み込む」）。
+
+```js
+{
+  grade: 1,
+  source: '啓林館『未来へひろがる数学』…から読み取り',
+  version: 1,
+  items: [ item, item, ... ],   // order の順
+  importedAt
+}
+```
+
+### item（教科書の「項」1 つ）＝ units.json の 1 要素と同じ形
+
+```js
+{
+  id: 'g1-c1-s1-k1',          // 章末は 'g1-c1-end-k1'
+  order: 1, grade: 1,
+  chapterNo: 1, chapterTitle: '正の数・負の数', chapterHours: 25, period2term: '4月～6月中旬',
+  sectionNo: 1, sectionTitle: '正の数・負の数', sectionHours: 5,   // 章末は sectionNo: null
+  itemNo: 1, itemTitle: '0より小さい数',
+  plannedHours: 2,            // 計画時数（目安）
+  contents: ['負の数の意味と表し方', '正の数・負の数と数直線'],
+  note: ''
+}
+```
+
+- 「単元」＝章（`chapterNo`）として、計画時数と実際の時数の差を章ごとに出す。
+- 啓林館の資料そのもの（PDF）はリポジトリに入れない。
+
+## planQueues（クラスごとの予定の列）
+
+授業 1 コマ分を 1 つの「枠（entry）」として、これからやる順に並べた列。
+最初は単元一覧の各項目を `plannedHours` の数だけ並べて作る。予定の日付は保存せず、
+「まだ終わっていない枠」を、そのクラスの今後の授業（`listClassOccurrences`）に先頭から順に当てはめて求める。
+こうすると、1 コマ入れたり減らしたりするだけで、以降が自動で繰り下がる（繰り上がる）。
+
+```js
+{
+  classId: '3-2',
+  grade: 3,
+  entries: [
+    { entryId: 'e_xxx', kind: 'item',  itemId: 'g3-c1-s1-k1', part: 1, parts: 2 },  // 2時間扱いの1時間目
+    { entryId: 'e_yyy', kind: 'item',  itemId: 'g3-c1-s1-k1', part: 2, parts: 2 },
+    { entryId: 'e_zzz', kind: 'event', eventId: 'test-return' },                     // 行事など（EVENT_PRESETS から選ぶ）
+    ...
+  ],
+  skippedItemIds: [],          // 「飛ばす」にした項目
+  pins: { 'e_zzz': '2026-12-15_p2' },   // 任意：この枠はこのコマに固定する（entryId → lessonId）
+  updatedAt
+}
+```
+
+| 操作 | 列への変更 |
+|---|---|
+| まとめる（3 時間扱いを 2 時間で） | その項目の枠を 1 つ消す（`parts` を付け直す） |
+| 分ける（続きにする） | その項目の枠を 1 つ足す |
+| 飛ばす | その項目の枠を全部消し、`skippedItemIds` に入れる |
+| テスト返しなどを入れる | その位置に `kind: 'event'` の枠を入れる（以降は自動で 1 コマずつ下がる） |
+
+## lessons（授業記録）
+
+```js
+{
+  id: '2026-12-09_p3',        // lessonId(date, period)。1 コマ 1 件
+  date: '2026-12-09', period: 3, classId: '3-4',
+  status: 'done',             // 'done'＝実施した / 'cancelled'＝しなかった（チェックを外した）
+  queueEntryIds: ['e_xxx'],   // この時間に終えた予定の枠（予定機能で入れる）
+  eventId: null,              // 行事などのときの EVENT_PRESETS の id
+  memo: '',                   // 短い文字メモ（任意。基本は手書き）
+  inkIds: [], photoIds: [],
+  createdAt, updatedAt
+}
+```
+
+- 「この授業をした」にチェック → `status: 'done'` で保存。チェックの時点で、その時間の予定の枠を `queueEntryIds` に入れる。
+- 実際の時数 ＝ その項目の枠を含む `done` の授業記録の数。
+
+## inks（手書きメモ）
+
+線をベクトル（点の並び）で保存する。あとで書き直せて、容量も小さい。同期のときに画像（PNG）にしてドライブへ送る。
+
+```js
+{
+  id: 'ink_xxx', lessonId: '2026-12-09_p3',
+  pageNo: 1,                         // 1 つの授業に複数ページ
+  width: 1600, height: 2263,         // 書いたときの画面の大きさ（拡大縮小の基準）
+  background: 'grid',                // 'blank' | 'grid' | 'lines'
+  strokes: [
+    { tool: 'pen', color: '#111827', size: 3,           // tool: 'pen' | 'marker' | 'eraser'
+      points: [[x, y, pressure, t], ...] }              // pressure は 0～1（ペンの筆圧）、t は書き始めからのミリ秒
+  ],
+  updatedAt, driveFileId: null
+}
+```
+
+## photos（板書写真）
+
+```js
+{
+  id: 'photo_xxx', lessonId: '2026-12-09_p3',
+  blob: Blob,                 // 画像そのもの（長い辺 2000px 程度に縮めて保存）
+  mimeType: 'image/jpeg', width: 2000, height: 1500,
+  takenAt, updatedAt,
+  driveFileId: null           // ドライブに送ったら入る
+}
+```
+
+## meta（同期の記録など）
+
+```js
+{ key: 'sync', lastSyncAt: null, lastPullAt: null, spreadsheetId: null, driveFolderId: null }
+```
+
+## Google 側の置き方（同期スレッドで確定）
+
+- ドライブ：`授業ノート/` フォルダの中に `クラス/日付_時限/` のように手書き PNG と写真を置く。
+- スプレッドシート（1 つのファイル）：シート `時間割`、`臨時変更`、`単元一覧_1年`、`単元一覧_3年`、`予定_1-4`、`予定_3-2` …、`授業記録`。
+- 家で直した時間割・臨時変更・予定の列は、同期のときにタブレットへ取り込む（`updatedAt` が新しいほうを使う）。

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- タブレットの画面幅に合わせる。ピンチで拡大しない（ペン操作の誤動作を防ぐ） -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <title>授業ノート</title>
+  <!-- ホーム画面に追加したときの情報 -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <!-- エラーが出たときの赤い帯（ふだんは隠れている） -->
+  <div id="error-bar" class="error-bar" role="alert" hidden>
+    <pre class="error-text"></pre>
+    <div class="error-buttons">
+      <button class="error-copy" type="button">内容をコピー</button>
+      <button class="error-close" type="button">閉じる</button>
+    </div>
+  </div>
+
+  <!-- 新しい版があるときのお知らせ（ふだんは隠れている） -->
+  <div id="update-bar" class="update-bar" hidden>
+    新しい版があります。
+    <button id="update-button" type="button">更新する</button>
+  </div>
+
+  <!-- 上のバー -->
+  <header class="topbar">
+    <div class="view-switch" role="tablist">
+      <button type="button" data-nav="day" id="nav-day">1日</button>
+      <button type="button" data-nav="calendar" id="nav-calendar">カレンダー</button>
+    </div>
+    <span id="net-status" class="net-status" title="ネットの状態"></span>
+    <button type="button" data-nav="settings" id="nav-settings" class="icon-button" aria-label="設定">⚙ 設定</button>
+  </header>
+
+  <!-- ここに画面の中身が入る（js/app.js が書き込む） -->
+  <main id="view">
+    <p class="loading">読み込み中…</p>
+  </main>
+
+  <!-- JavaScript が動かないときのお知らせ -->
+  <noscript>このアプリは JavaScript を使います。Chrome で開いてください。</noscript>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

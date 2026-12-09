@@ -1,0 +1,7 @@
+# 記録データ・資料・鍵はリポジトリに入れない
+*.pdf
+*backup*.json
+units.json
+.env
+credentials*.json
+node_modules/
