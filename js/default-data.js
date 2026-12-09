@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   schemaVersion: SCHEMA_VERSION,
   termName: '2026年2期',
   termStart: null,          // 学期の始まりの日 "YYYY-MM-DD"（予定機能で使う。未設定なら null）
-  termEnd: null,            // 学期の終わりの日
+  termEnd: '2026-12-24',    // 学期の終わりの日（2期は12月24日まで）
   activeTimetableId: '2026-2',
   subjectLabel: '数学',
 };

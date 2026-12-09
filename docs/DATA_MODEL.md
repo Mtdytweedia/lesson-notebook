@@ -37,7 +37,7 @@
   schemaVersion: 1,
   termName: '2026年2期',
   termStart: null,          // 学期の始まり "YYYY-MM-DD"（予定を並べる範囲に使う）
-  termEnd: null,            // 学期の終わり
+  termEnd: '2026-12-24',    // 学期の終わり
   activeTimetableId: '2026-2',
   subjectLabel: '数学',
   createdAt: '...'
