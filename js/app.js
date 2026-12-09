@@ -16,16 +16,19 @@ import {
   today, addDays, fromDateStr, toDateStr, weekdayOf, WEEKDAY_LABELS,
   lessonId, nowIso, SCHEMA_VERSION, splitUnitsByGrade, validateTimetable,
 } from './schema.js';
+import { renderDayView } from './day-view.js';
+import { renderCalendarView } from './calendar-view.js';
 import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLE } from './default-data.js';
 import { mountInkEditor } from './ink.js';
 import { mountPhotos } from './photos.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.1.1';
+export const APP_VERSION = '0.2.1';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
 let classesById = {}; // クラス情報（id → クラス）をすぐ引けるようにしておく
+let lastDate = today(); // 最後に見た日。「1日」「カレンダー」を切り替えても同じ日を見られるように覚えておく
 
 // -------------------------------------------------------------
 // 起動
@@ -52,9 +55,8 @@ async function start() {
   document.querySelectorAll('[data-nav]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const current = parseRoute();
-      const date = current.date || today();
-      if (btn.dataset.nav === 'day') go(`#/day/${date}`);
-      if (btn.dataset.nav === 'calendar') go(`#/calendar/${date.slice(0, 7)}`);
+      if (btn.dataset.nav === 'day') go(`#/day/${dayForSwitch(current)}`);
+      if (btn.dataset.nav === 'calendar') go(`#/calendar/${lastDate.slice(0, 7)}`);
       if (btn.dataset.nav === 'settings') go('#/settings');
     });
   });
@@ -143,6 +145,17 @@ function setupNetStatus() {
 // -------------------------------------------------------------
 // 画面の切り替え
 // -------------------------------------------------------------
+/**
+ * カレンダーから「1日」に切り替えるとき、どの日を出すか。
+ * 見ている月に「最後に見た日」があればその日、今日があれば今日、なければ 1 日。
+ */
+function dayForSwitch(current) {
+  if (current.name !== 'calendar') return lastDate;
+  if (lastDate.startsWith(current.month)) return lastDate;
+  if (today().startsWith(current.month)) return today();
+  return `${current.month}-01`;
+}
+
 function go(hash) {
   if (location.hash === hash) render();
   else location.hash = hash;
@@ -161,6 +174,10 @@ function parseRoute() {
 
 async function render() {
   const route = parseRoute();
+  // 1日表示・授業ページで見た日を覚えておく（カレンダーとの切り替えで使う）
+  if ((route.name === 'day' || route.name === 'lesson') && /^\d{4}-\d{2}-\d{2}$/.test(route.date || '')) {
+    lastDate = route.date;
+  }
   // 上のバーのどのボタンを光らせるか
   document.querySelectorAll('[data-nav]').forEach((b) => {
     b.classList.toggle('active', b.dataset.nav === route.name || (route.name === 'lesson' && b.dataset.nav === 'day'));
@@ -200,111 +217,15 @@ function slotTitle(slot) {
 }
 
 // -------------------------------------------------------------
-// 1日表示
+// 1日表示・カレンダー表示
+// 中身は js/day-view.js と js/calendar-view.js にあります。
 // -------------------------------------------------------------
 async function renderDay(date) {
-  const [day, records] = await Promise.all([
-    getDaySchedule(date),
-    db.getAllByIndex('lessons', 'date', date),
-  ]);
-  const recordByPeriod = Object.fromEntries(records.map((r) => [r.period, r]));
-
-  const rows = day.slots.map((slot) => {
-    const rec = recordByPeriod[slot.period];
-    const cls = slot.kind === 'lesson' ? classesById[slot.classId] : null;
-    const color = cls?.color || '#9ca3af';
-    const done = rec?.status === 'done';
-    const changed = slot.source === 'override' ? '<span class="tag">変更</span>' : '';
-    const clickable = slot.kind === 'lesson';
-    return `
-      <li class="slot slot-${slot.kind} ${done ? 'is-done' : ''}" style="--class-color:${color}"
-          ${clickable ? `data-period="${slot.period}" role="button" tabindex="0"` : ''}>
-        <span class="period">${slot.period}</span>
-        <span class="slot-title">${esc(slotTitle(slot))} ${changed}</span>
-        <span class="slot-sub">${clickable ? (done ? '✓ 記録済み' : '予定：（予定機能で表示）') : ''}</span>
-        ${clickable ? '<span class="chev">›</span>' : ''}
-      </li>`;
-  }).join('');
-
-  view.innerHTML = `
-    <section class="day-view">
-      <div class="date-nav">
-        <button type="button" id="prev-day" aria-label="前の日">◀</button>
-        <h1>${formatDate(date)}</h1>
-        <button type="button" id="next-day" aria-label="次の日">▶</button>
-        <button type="button" id="to-today" class="small">今日</button>
-      </div>
-      ${day.dayNote ? `<p class="day-note">${esc(day.dayNote)}</p>` : ''}
-      ${day.slots.length ? `<ul class="slots">${rows}</ul>` : '<p class="empty">この日は授業がありません。</p>'}
-    </section>`;
-
-  document.getElementById('prev-day').onclick = () => go(`#/day/${addDays(date, -1)}`);
-  document.getElementById('next-day').onclick = () => go(`#/day/${addDays(date, 1)}`);
-  document.getElementById('to-today').onclick = () => go(`#/day/${today()}`);
-  view.querySelectorAll('[data-period]').forEach((el) => {
-    el.onclick = () => go(`#/lesson/${date}/${el.dataset.period}`);
-  });
+  await renderDayView({ view, classesById, go }, date);
 }
 
-// -------------------------------------------------------------
-// カレンダー表示（月）
-// -------------------------------------------------------------
 async function renderCalendar(month) {
-  const first = fromDateStr(`${month}-01`);
-  const year = first.getFullYear();
-  const mon = first.getMonth();
-  const lastDay = new Date(year, mon + 1, 0).getDate();
-  const from = `${month}-01`;
-  const to = `${month}-${String(lastDay).padStart(2, '0')}`;
-
-  const [timetable, overrides, records] = await Promise.all([
-    pickTimetable(from),
-    db.getAllInRange('overrides', 'date', from, to),
-    db.getAllInRange('lessons', 'date', from, to),
-  ]);
-
-  // 月曜はじまりのマス目を作る
-  const offset = (first.getDay() + 6) % 7; // 月曜=0
-  const cells = [];
-  for (let i = 0; i < offset; i++) cells.push('<div class="cal-cell blank"></div>');
-  for (let d = 1; d <= lastDay; d++) {
-    const date = toDateStr(new Date(year, mon, d));
-    const day = await getDaySchedule(date, { timetable, overrides: overrides.filter((o) => o.date === date) });
-    const lessons = day.slots.filter((s) => s.kind === 'lesson');
-    const doneCount = records.filter((r) => r.date === date && r.status === 'done').length;
-    const dots = lessons.map((s) => `<i style="background:${classesById[s.classId]?.color || '#999'}"></i>`).join('');
-    cells.push(`
-      <button type="button" class="cal-cell ${date === today() ? 'today' : ''} wd-${weekdayOf(date)}" data-date="${date}">
-        <span class="cal-day">${d}</span>
-        <span class="cal-dots">${dots}</span>
-        ${doneCount ? `<span class="cal-done">✓${doneCount}</span>` : ''}
-      </button>`);
-  }
-
-  const prevMonth = toDateStr(new Date(year, mon - 1, 1)).slice(0, 7);
-  const nextMonth = toDateStr(new Date(year, mon + 1, 1)).slice(0, 7);
-  view.innerHTML = `
-    <section class="cal-view">
-      <div class="date-nav">
-        <button type="button" id="prev-month" aria-label="前の月">◀</button>
-        <h1>${year}年${mon + 1}月</h1>
-        <button type="button" id="next-month" aria-label="次の月">▶</button>
-        <button type="button" id="this-month" class="small">今月</button>
-      </div>
-      <div class="cal-grid">
-        ${['月', '火', '水', '木', '金', '土', '日'].map((w) => `<div class="cal-head">${w}</div>`).join('')}
-        ${cells.join('')}
-      </div>
-      <p class="legend">${Object.values(classesById).sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((c) => `<span><i style="background:${c.color}"></i>${esc(c.name)}</span>`).join('')}</p>
-    </section>`;
-
-  document.getElementById('prev-month').onclick = () => go(`#/calendar/${prevMonth}`);
-  document.getElementById('next-month').onclick = () => go(`#/calendar/${nextMonth}`);
-  document.getElementById('this-month').onclick = () => go(`#/calendar/${today().slice(0, 7)}`);
-  view.querySelectorAll('[data-date]').forEach((el) => {
-    el.onclick = () => go(`#/day/${el.dataset.date}`);
-  });
+  await renderCalendarView({ view, classesById, go, selectedDate: lastDate }, month);
 }
 
 // -------------------------------------------------------------
