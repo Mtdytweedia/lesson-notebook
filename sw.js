@@ -9,7 +9,7 @@
 //   変えないと、タブレットは古いファイルを使い続けます。
 // =============================================================
 
-const CACHE_VERSION = 'v0.1.0';
+const CACHE_VERSION = 'v0.1.1-sync';
 const CACHE_NAME = `lesson-notebook-${CACHE_VERSION}`;
 
 // キャッシュするファイルの一覧（ファイルを増やしたらここにも書き足す）
@@ -24,6 +24,14 @@ const APP_FILES = [
   './js/schema.js',
   './js/timetable.js',
   './js/default-data.js',
+  // 同期（Google ドライブ・スプレッドシート）
+  './js/sync/google-api.js',
+  './js/sync/google-auth.js',
+  './js/sync/merge.js',
+  './js/sync/sheets-format.js',
+  './js/sync/ink-render.js',
+  './js/sync/sync.js',
+  './js/sync/sync-view.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

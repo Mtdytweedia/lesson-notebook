@@ -17,9 +17,10 @@ import {
   lessonId, nowIso, SCHEMA_VERSION, splitUnitsByGrade, validateTimetable,
 } from './schema.js';
 import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLE } from './default-data.js';
+import { initSyncOnStart, renderSync } from './sync/sync-view.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.1.1-sync';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
@@ -30,6 +31,7 @@ let classesById = {}; // クラス情報（id → クラス）をすぐ引ける
 // -------------------------------------------------------------
 async function start() {
   installGlobalHandlers();
+  initSyncOnStart(); // Google のログインから戻ってきたところなら、ここで受け取る（同期）
   console.log(`[app] 起動します（版 ${APP_VERSION}）`);
 
   try {
@@ -54,6 +56,7 @@ async function start() {
       if (btn.dataset.nav === 'day') go(`#/day/${date}`);
       if (btn.dataset.nav === 'calendar') go(`#/calendar/${date.slice(0, 7)}`);
       if (btn.dataset.nav === 'settings') go('#/settings');
+      if (btn.dataset.nav === 'sync') go('#/sync');
     });
   });
 
@@ -154,6 +157,7 @@ function parseRoute() {
   if (name === 'calendar') return { name, month: parts[1] || today().slice(0, 7), date: `${parts[1] || today().slice(0, 7)}-01` };
   if (name === 'lesson') return { name, date: parts[1], period: Number(parts[2]) };
   if (name === 'settings') return { name };
+  if (name === 'sync') return { name };
   return { name: 'day', date: today() };
 }
 
@@ -168,6 +172,7 @@ async function render() {
     else if (route.name === 'calendar') await renderCalendar(route.month);
     else if (route.name === 'lesson') await renderLesson(route.date, route.period);
     else if (route.name === 'settings') await renderSettings();
+    else if (route.name === 'sync') await renderSync(view);
   } catch (err) {
     showError(`画面の表示（${route.name}）`, err);
     view.innerHTML = '<p class="empty">この画面を表示できませんでした。</p>';
@@ -405,7 +410,7 @@ async function renderSettings() {
           <thead><tr><th></th>${wds.map((w) => `<th>${WEEKDAY_LABELS[w]}</th>`).join('')}</tr></thead>
           <tbody>${ttRows}</tbody>
         </table>
-        <p class="hint">時間割の変更は、のちほど「同期」でスプレッドシートから取り込めるようになります。</p>
+        <p class="hint">時間割は、家で同期用のスプレッドシートの「時間割」シートを直し、上の「⇅ 同期」で取り込めます。</p>
       </div>
 
       <div class="card">
