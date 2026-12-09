@@ -17,9 +17,11 @@ import {
   lessonId, nowIso, SCHEMA_VERSION, splitUnitsByGrade, validateTimetable,
 } from './schema.js';
 import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLE } from './default-data.js';
+import { mountInkEditor } from './ink.js';
+import { mountPhotos } from './photos.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.1.1';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
@@ -340,17 +342,22 @@ async function renderLesson(date, period) {
       </div>
 
       <div class="card">
-        <h2>手書きメモ</h2>
-        <p class="placeholder">ペンで書けるノートがここに入ります（手書き機能で追加）。</p>
+        <h2>板書の写真</h2>
+        <div id="photo-area"></div>
       </div>
 
       <div class="card">
-        <h2>板書の写真</h2>
-        <p class="placeholder">写真を撮って保存できるようになります（写真機能で追加）。</p>
+        <h2>手書きメモ</h2>
+        <div id="ink-area"></div>
       </div>
     </section>`;
 
   document.getElementById('back').onclick = () => go(`#/day/${date}`);
+
+  // 手書きメモと写真（js/ink.js と js/photos.js）
+  const lessonInfo = { date, period, classId: slot.classId };
+  guard('手書きメモの準備', mountInkEditor)(document.getElementById('ink-area'), lessonInfo);
+  guard('写真の欄の準備', mountPhotos)(document.getElementById('photo-area'), lessonInfo);
 
   // 「この授業をした」のチェック → すぐタブレットに保存する
   document.getElementById('done-check').onchange = guard('授業記録の保存', async (e) => {

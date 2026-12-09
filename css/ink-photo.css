@@ -1,0 +1,56 @@
+/* =============================================================
+   ink-photo.css  ―  手書きメモと板書写真の見た目
+   ============================================================= */
+
+/* 画面いっぱい表示や写真表示のあいだ、うしろのページが動かないようにする */
+body.no-scroll { overflow: hidden; }
+
+/* ---------- 手書きメモ ---------- */
+.ink-editor { display: flex; flex-direction: column; gap: 8px; }
+.ink-toolbar, .ink-pagebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ink-group { display: flex; gap: 4px; padding-right: 8px; border-right: 1px solid var(--line); }
+.ink-group:last-child { border-right: 0; }
+.ink-btn { min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; }
+.ink-btn.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.ink-btn:disabled { opacity: 0.4; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #fff; }
+.swatch.marker { background: #facc15; border-radius: 3px; }
+.ink-pageno { min-width: 6em; text-align: center; font-size: 0.9rem; }
+.ink-bg { font: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; background: #fff; }
+.ink-status { margin-left: auto; color: #16a34a; font-size: 0.85rem; }
+
+.ink-scroll { border: 1px solid var(--line); border-radius: 8px; background: #e5e7eb; }
+.ink-stage { position: relative; width: 100%; }
+.ink-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* ペンの動きをブラウザに横取りされないようにする（スクロールは JS で行う） */
+.ink-live { touch-action: none; }
+
+/* 「大きく」：画面いっぱいに広げる */
+.ink-editor.ink-full {
+  position: fixed; inset: 0; z-index: 15;
+  background: #fff; padding: 8px;
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+.ink-editor.ink-full .ink-scroll { flex: 1; overflow: auto; }
+
+/* ---------- 板書の写真 ---------- */
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.file-button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+.photo-status { color: #16a34a; font-size: 0.85rem; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.photo-thumb { padding: 0; min-height: 0; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 大きく見る画面 */
+.photo-viewer {
+  position: fixed; inset: 0; z-index: 30;
+  background: #111; display: flex; flex-direction: column;
+}
+.pv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); }
+.pv-count { color: #fff; min-width: 4em; text-align: center; }
+.pv-bar [data-act="delete"] { margin-left: auto; }
+.pv-body { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; }
+.pv-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* 拡大：写真を元の大きさで出して、指で動かして見る */
+.pv-body.zoomed { display: block; }
+.pv-body.zoomed img { max-width: none; max-height: none; }
