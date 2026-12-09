@@ -68,7 +68,8 @@ export async function setLessonDone(date, period, classId, done) {
     queueEntryIds: [], eventId: null, memo: '',
     inkIds: [], photoIds: [], createdAt: nowIso(),
   };
-  const record = { ...old, status: done ? 'done' : 'cancelled', updatedAt: nowIso() };
+  // チェックを外したときは「まだ」に戻す（status: null）。予定機能の setLessonDone と同じ動き
+  const record = { ...old, status: done ? 'done' : null, updatedAt: nowIso() };
   await db.put('lessons', record);
   console.log('[plan-bridge] 授業記録を保存', record);
   return record;
