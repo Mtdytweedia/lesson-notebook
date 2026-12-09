@@ -23,6 +23,10 @@ Android タブレットの Chrome で、ネットにつながっていなくて�
 | `js/timetable.js` | 基本の時間割＋臨時変更から「その日の時間割」を作る |
 | `js/default-data.js` | 初めて開いたときの時間割・クラス |
 | `js/errors.js` | エラーを画面の上に赤い帯で出す |
+| `js/ink.js` | 筆圧対応の手書きメモ（授業ページ） |
+| `js/photos.js` | 板書写真の撮影・保存・拡大表示 |
+| `js/lesson-record.js` | 授業記録に手書き・写真の ID を結びつける |
+| `css/ink-photo.css` | 手書きと写真の見た目 |
 | `sw.js` | オフラインで動かすしくみ（ファイルを直したら `CACHE_VERSION` を変える） |
 | `docs/DATA_MODEL.md` | データの形の説明（全機能で共通） |
 
