@@ -9,7 +9,7 @@
 //   変えないと、タブレットは古いファイルを使い続けます。
 // =============================================================
 
-const CACHE_VERSION = 'v0.5.0';
+const CACHE_VERSION = 'v0.5.1';
 const CACHE_NAME = `lesson-notebook-${CACHE_VERSION}`;
 
 // キャッシュするファイルの一覧（ファイルを増やしたらここにも書き足す）

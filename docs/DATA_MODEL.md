@@ -114,7 +114,7 @@
 {
   id: 'g1-c1-s1-k1',          // 章末は 'g1-c1-end-k1'
   order: 1, grade: 1,
-  chapterNo: 1, chapterTitle: '正の数・負の数', chapterHours: 25, period2term: '4月～6月中旬',
+  chapterNo: 1, chapterTitle: '正の数・負の数', chapterHours: 25, period3term: '4月～6月中旬',
   sectionNo: 1, sectionTitle: '正の数・負の数', sectionHours: 5,   // 章末は sectionNo: null
   itemNo: 1, itemTitle: '0より小さい数',
   plannedHours: 2,            // 計画時数（目安）
