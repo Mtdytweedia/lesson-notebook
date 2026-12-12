@@ -237,12 +237,12 @@ export function chapterLabel(item) {
 }
 
 export function curriculumToRows(curriculum) {
-  const rows = [['項目ID（予定シートで使う）', '章', '節', '項', '計画時数', '学習内容', '指導時期']];
+  const rows = [['項目ID（予定シートで使う）', '章', '節', '項', '計画時数', '学習内容', '指導時期（3学期制）']];
   for (const it of curriculum.items) {
     rows.push([
       it.id, chapterLabel(it),
       it.sectionNo == null ? '章末' : `${it.sectionNo}節 ${it.sectionTitle || ''}`,
-      itemLabel(it), String(it.plannedHours), (it.contents || []).join(' / '), it.period2term || '',
+      itemLabel(it), String(it.plannedHours), (it.contents || []).join(' / '), it.period3term || '',
     ]);
   }
   return rows;

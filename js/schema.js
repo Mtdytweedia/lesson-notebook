@@ -133,7 +133,7 @@ export function validateTimetable(tt) {
  * 単元一覧の 1 項目（＝教科書の「項」1つ）が正しい形か調べる。
  * 形は単元一覧スレッドが作った units.json と同じ：
  *  id, order, grade, chapterNo, chapterTitle, sectionNo, sectionTitle,
- *  itemNo, itemTitle, plannedHours, contents[], period2term, note
+ *  itemNo, itemTitle, plannedHours, contents[], period3term, note
  */
 export function validateCurriculumItem(item, where = '単元一覧') {
   if (!item || typeof item !== 'object') throw new Error(`${where}: 項目のデータがありません`);
