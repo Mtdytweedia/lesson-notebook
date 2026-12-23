@@ -9,7 +9,7 @@
 // =============================================================
 
 import * as db from './db.js';
-import { getDaySchedule, pickTimetable } from './timetable.js';
+import { getDaySchedule, loadTimetablePicker } from './timetable.js';
 import { today, toDateStr, weekdayOf, lessonId } from './schema.js';
 import { getPlanForRange } from './plan-bridge.js';
 import { esc, formatDate, shortClassName, lessonStatus, onHorizontalSwipe, getTrackingStart } from './view-utils.js';
@@ -31,8 +31,8 @@ export async function renderCalendarView(ctx, month) {
   console.log(`[calendar-view] ${month} を表示します`);
 
   // ---- データを集める ----
-  const [timetable, overrides, records, plan, trackFrom] = await Promise.all([
-    pickTimetable(from),
+  const [pickFor, overrides, records, plan, trackFrom] = await Promise.all([
+    loadTimetablePicker(), // 月の途中で学期が変わることがあるので、日ごとに選ぶ
     db.getAllInRange('overrides', 'date', from, to),
     db.getAllInRange('lessons', 'date', from, to),
     getPlanForRange(from, to),
@@ -49,7 +49,7 @@ export async function renderCalendarView(ctx, month) {
 
   for (let d = 1; d <= lastDay; d++) {
     const date = toDateStr(new Date(year, mon, d));
-    const day = await getDaySchedule(date, { timetable, overrides: overrides.filter((o) => o.date === date) });
+    const day = await getDaySchedule(date, { timetable: pickFor(date), overrides: overrides.filter((o) => o.date === date) });
     const hasChange = day.slots.some((s) => s.source === 'override');
 
     const chips = day.slots.filter((s) => s.kind === 'lesson').map((s) => {

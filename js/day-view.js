@@ -10,7 +10,7 @@
 
 import * as db from './db.js';
 import { guard } from './errors.js';
-import { getDaySchedule, pickTimetable } from './timetable.js';
+import { getDaySchedule, loadTimetablePicker } from './timetable.js';
 import { today, addDays, weekdayOf, fromDateStr, WEEKDAY_LABELS, lessonId } from './schema.js';
 import { getPlanForRange, setLessonDone } from './plan-bridge.js';
 import {
@@ -36,8 +36,8 @@ export async function renderDayView(ctx, date) {
 
   // ---- データを集める ----
   console.log(`[day-view] ${date} を表示します`);
-  const [timetable, weekOverrides, weekRecords, plan, trackFrom] = await Promise.all([
-    pickTimetable(date),
+  const [pickFor, weekOverrides, weekRecords, plan, trackFrom] = await Promise.all([
+    loadTimetablePicker(), // 週の途中で学期が変わることがあるので、日ごとに選ぶ
     db.getAllInRange('overrides', 'date', monday, sunday),
     db.getAllInRange('lessons', 'date', monday, sunday),
     getPlanForRange(date, date),
@@ -48,7 +48,7 @@ export async function renderDayView(ctx, date) {
   const week = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(monday, i);
-    const sched = await getDaySchedule(d, { timetable, overrides: weekOverrides.filter((o) => o.date === d) });
+    const sched = await getDaySchedule(d, { timetable: pickFor(d), overrides: weekOverrides.filter((o) => o.date === d) });
     week.push(sched);
   }
   const day = week.find((w) => w.date === date);
@@ -84,13 +84,15 @@ export async function renderDayView(ctx, date) {
   // ---- 1コマずつの行 ----
   let doneCount = 0, missingCount = 0;
   const rows = day.slots.map((slot) => {
+    // 授業時間（分かっているときだけ、時限の下に小さく出す）
+    const time = slot.time ? `<small class="period-time">${slot.time.map(esc).join('<br>')}</small>` : '';
     const changed = slot.source === 'override' ? '<span class="tag">変更</span>' : '';
     if (slot.kind !== 'lesson') {
       // 授業以外（会議・空き・なし）は薄く 1 行で
       const label = slot.kind === 'free' ? '空き' : (slot.label || '（なし）');
       return `
         <li class="slot slot-${slot.kind}">
-          <span class="period">${slot.period}</span>
+          <span class="period">${slot.period}${time}</span>
           <span class="slot-main"><span class="slot-title">${esc(label)} ${changed}</span></span>
         </li>`;
     }
@@ -124,7 +126,7 @@ export async function renderDayView(ctx, date) {
     return `
       <li class="slot slot-lesson st-${st}" style="--class-color:${cls?.color || '#9ca3af'}"
           data-period="${slot.period}" role="button" tabindex="0">
-        <span class="period">${slot.period}</span>
+        <span class="period">${slot.period}${time}</span>
         <span class="slot-main">
           <span class="slot-head">
             <span class="class-badge">${esc(cls?.name || slot.classId)}</span>

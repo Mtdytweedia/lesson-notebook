@@ -17,7 +17,8 @@ import { EVENT_PRESETS, lessonId, randomId } from '../schema.js';
 // シートの名前（スプレッドシートの下のタブ）
 export const SHEET = {
   howto: '使い方',
-  timetable: '時間割',
+  // 時間割は学期ごとに 1 枚。2期は最初の版からある「時間割」のまま使う（すでに同期した人のシートを変えないため）
+  timetable: (tt) => (tt.id === '2026-2' ? '時間割' : `時間割_${tt.name}`),
   overrides: '臨時変更',
   lessons: '授業記録',
   progress: '進度',
@@ -139,7 +140,7 @@ export function timetableToRows(tt, classes) {
 }
 
 /** シートの行 → 比べる形の時間割。読めないところがあれば errors に入れる */
-export function rowsToTimetable(rows, classes) {
+export function rowsToTimetable(rows, classes, title = '時間割') {
   const findClass = makeClassFinder(classes);
   const errors = [];
   const header = (rows[0] || []).map(cellText);
@@ -150,7 +151,7 @@ export function rowsToTimetable(rows, classes) {
     if (col >= 0) colOf[wd] = col;
   });
   if (colOf.mon === undefined || colOf.fri === undefined) {
-    errors.push('「時間割」シートの 1 行目に「月」～「金」の見出しが見つかりません。1 行目は「時限, 月, 火, 水, 木, 金, 土」にしてください。');
+    errors.push(`「${title}」シートの 1 行目に「月」～「金」の見出しが見つかりません。1 行目は「時限, 月, 火, 水, 木, 金, 土」にしてください。`);
     return { value: null, errors };
   }
   const days = {};
@@ -471,7 +472,7 @@ export function howtoRows(appUrl) {
     ['このファイルは、タブレットの「授業ノート」アプリが作りました。'],
     [''],
     ['■ 家で直して、タブレットに取り込めるシート'],
-    ['時間割', '基本の時間割。セルを押すと出る ▼ からクラス・空き・なし を選べます。会議などはそのまま文字で書きます。'],
+    ['時間割', '基本の時間割。学期ごとに 1 枚あります（「時間割」は 2026年2期、「時間割_2026年3期」は 3期）。セルを押すと出る ▼ からクラス・空き・なし を選べます。会議などはそのまま文字で書きます。'],
     ['臨時変更', 'その日だけの変更。1 行に 1 コマ。「時限」を 0 にすると、その日全体（行事・休みなど）になり、内容に行事名を書きます。行を消すと変更も消えます。'],
     ['予定_クラス', '授業の予定の順番。行を並べかえるか、「順番」の数を変えて（例 3.5）順番を変えられます。行を消すと、その 1 コマ分の予定が消えます。'],
     ['', '1 コマ増やすときは、行をコピーして貼り付けます（枠ID はそのままで大丈夫です）。テスト返しなどは、種類を「行事」にして、行事の列で選びます。'],

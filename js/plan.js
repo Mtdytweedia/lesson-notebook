@@ -13,7 +13,7 @@
 // =============================================================
 
 import * as db from './db.js';
-import { getDaySchedule } from './timetable.js';
+import { getDaySchedule, chooseTimetable, lastTermEnd } from './timetable.js';
 import { today, addDays, nowIso, lessonId, EVENT_PRESETS, splitUnitsByGrade } from './schema.js';
 import * as core from './plan-core.js';
 
@@ -59,15 +59,6 @@ export async function importBundledUnits() {
 // -------------------------------------------------------------
 // 全部読む
 // -------------------------------------------------------------
-
-/** 時間割を選ぶ（timetable.js の pickTimetable と同じきまり。データベースを何度も読まないための版） */
-function pickTimetableFrom(timetables, settings, date) {
-  const inRange = timetables.find((t) => t.validFrom && t.validTo && t.validFrom <= date && date <= t.validTo);
-  if (inRange) return inRange;
-  const active = timetables.find((t) => t.id === settings.activeTimetableId);
-  if (!active) throw new Error(`時間割 "${settings.activeTimetableId}" が見つかりません。`);
-  return active;
-}
 
 /**
  * 予定に必要なデータを全部読み、予定の列がないクラスには作る。
@@ -121,14 +112,14 @@ export async function computePlans() {
     };
   }
 
-  // 学期の終わりまで（過ぎていれば MAX_DAYS_AHEAD 日先まで）、1日ずつ時間割を作ってコマを集める
-  const termEnd = ctx.settings.termEnd;
+  // いちばん後ろの学期の終わりまで（過ぎていれば MAX_DAYS_AHEAD 日先まで）、1日ずつ時間割を作ってコマを集める
+  const termEnd = lastTermEnd(ctx.timetables);
   const to = termEnd && termEnd >= todayStr ? termEnd : addDays(todayStr, MAX_DAYS_AHEAD);
   const overridesByDate = {};
   for (const o of ctx.overrides) (overridesByDate[o.date] ||= []).push(o);
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const day = await getDaySchedule(d, {
-      timetable: pickTimetableFrom(ctx.timetables, ctx.settings, d),
+      timetable: chooseTimetable(ctx.timetables, ctx.settings, d),
       overrides: overridesByDate[d] || [],
     });
     for (const s of day.slots) {
