@@ -248,7 +248,7 @@ export async function renderProgress(view, classId) {
 
       <div class="card">
         <h2>これからの予定（${result.remaining.length}コマ）</h2>
-        ${result.overflow.length ? `<p class="warn">学期の終わり（${esc(pg.horizon)}）までに、あと ${result.overflow.length} コマ入りきりません。</p>` : ''}
+        ${result.overflow.length ? `<p class="warn">最後の授業日（${esc(shortDate(pg.horizon))}）までに、あと ${result.overflow.length} コマ入りきりません。</p>` : ''}
         <p class="hint">予定は時間割に合わせて自動で並びます。「＋1」で続きの時間を足すと、以降が1コマずつ下がります。</p>
         <ul class="upcoming">${upcoming || '<li class="hint">予定はすべて終わりました。</li>'}</ul>
         ${result.remaining.length > 40 ? '<button type="button" id="show-more" class="small">続きを表示</button>' : ''}

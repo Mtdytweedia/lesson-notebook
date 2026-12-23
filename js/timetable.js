@@ -64,10 +64,17 @@ export function lastTermEnd(timetables) {
   return timetables.map((t) => t.validTo).filter(Boolean).sort().pop() || null;
 }
 
+/** あるクラスの、いちばん後ろの学期での最後の授業日。期間のある時間割がなければ null */
+export function classEnd(timetables, classId) {
+  const end = lastTermEnd(timetables);
+  const last = timetables.find((t) => t.validTo && t.validTo === end);
+  return last?.classLastDay?.[classId] || end;
+}
+
 /**
  * アプリに入っている時間割（default-data.js）を、タブレットにそろえる。起動のたびに呼ぶ。
  *  ・まだない学期の時間割 → 足す
- *  ・すでにある時間割     → 名前・期間・授業時間だけそろえる
+ *  ・すでにある時間割     → 名前・期間・授業時間・クラスごとの最後の授業日だけそろえる
  *    （コマの中身 days は、同期で直した内容があるかもしれないので書きかえない）
  */
 export async function ensureTimetables(defaults) {
@@ -81,6 +88,7 @@ export async function ensureTimetables(defaults) {
     }
     const next = { ...old, name: def.name, validFrom: def.validFrom, validTo: def.validTo };
     if (def.periodTimes) next.periodTimes = def.periodTimes;
+    if (def.classLastDay) next.classLastDay = def.classLastDay;
     if (JSON.stringify(next) !== JSON.stringify(old)) {
       await db.put('timetables', next);
       console.log(`[timetable] 時間割「${def.name}」の期間をそろえました`);
@@ -96,7 +104,7 @@ export async function ensureTimetables(defaults) {
  *   slots: [ { period: 1, kind: 'other', label: '学年会', source: 'base' }, ... ]
  * }
  * source は 'base'（基本の時間割）、'override'（その日だけの変更）、
- *           'holiday'（祝日）、'break'（学期の間）のどれか。
+ *           'holiday'（祝日）、'break'（学期の間）、'ended'（そのクラスの授業が終わった）のどれか。
  * 授業時間が分かっているコマには time: ['8:40', '9:30'] も付く。
  */
 export async function getDaySchedule(date, opts = {}) {
@@ -107,6 +115,12 @@ export async function getDaySchedule(date, opts = {}) {
   // 1) 基本の時間割をコピー
   let slots = (timetable.days[weekday] || []).map((s, i) => ({ ...s, period: i + 1, source: 'base' }));
   let dayNote = null;
+
+  // 1') もう授業が終わったクラス（入試前日で終わる3年生など）のコマは「空き」にする
+  slots = slots.map((s) => {
+    const last = s.kind === 'lesson' ? timetable.classLastDay?.[s.classId] : null;
+    return last && date > last ? { period: s.period, kind: 'free', source: 'ended' } : s;
+  });
 
   // 2) その日全体の変更（period: 0）があれば、全部のコマを「なし」にする
   //    例：行事で授業がない日、休日

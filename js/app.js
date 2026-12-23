@@ -29,7 +29,7 @@ import { initSyncOnStart, renderSync } from './sync/sync-view.js';
 import { SHEET } from './sync/sheets-format.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
@@ -310,10 +310,14 @@ function timetableCard(tt) {
   }
   const from = tt.validFrom ? formatDate(tt.validFrom) : '';
   const to = tt.validTo ? formatDate(tt.validTo) : '';
+  // 学期の途中で授業が終わるクラス（3年生など）
+  const ends = Object.entries(tt.classLastDay || {})
+    .map(([id, d]) => `${esc(classesById[id]?.name || id)}は${formatDate(d)}まで`).join('、');
   return `
       <div class="card">
         <h2>基本の時間割（${esc(tt.name)}）</h2>
         ${from || to ? `<p>使う期間：${from}～${to}（日付で自動的に切り替わります）</p>` : ''}
+        ${ends ? `<p>${ends}（そのあとのコマは空きになります）</p>` : ''}
         <table class="tt-table">
           <thead><tr><th></th>${wds.map((w) => `<th>${WEEKDAY_LABELS[w]}</th>`).join('')}</tr></thead>
           <tbody>${rows}</tbody>
