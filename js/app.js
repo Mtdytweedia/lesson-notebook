@@ -13,22 +13,23 @@
 
 import * as db from './db.js';
 import { showError, guard, installGlobalHandlers, getErrorHistory } from './errors.js';
-import { getDaySchedule, pickTimetable } from './timetable.js';
+import { getDaySchedule, currentAndUpcoming, ensureTimetables } from './timetable.js';
 import {
   today, addDays, fromDateStr, toDateStr, weekdayOf, WEEKDAY_LABELS,
-  lessonId, nowIso, SCHEMA_VERSION, splitUnitsByGrade, validateTimetable,
+  lessonId, nowIso, SCHEMA_VERSION, splitUnitsByGrade,
 } from './schema.js';
 import { renderDayView } from './day-view.js';
 import { renderCalendarView } from './calendar-view.js';
-import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLE } from './default-data.js';
+import { DEFAULT_SETTINGS, DEFAULT_CLASSES, DEFAULT_TIMETABLES } from './default-data.js';
 import { renderLessonPlanCard, renderProgress, renderChanges } from './plan-view.js';
 import { importBundledUnits } from './plan.js';
 import { mountInkEditor } from './ink.js';
 import { mountPhotos } from './photos.js';
 import { initSyncOnStart, renderSync } from './sync/sync-view.js';
+import { SHEET } from './sync/sheets-format.js';
 
 // アプリの版。sw.js の CACHE_VERSION と同じ数字にそろえる。
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 window.APP_VERSION = APP_VERSION;
 
 const view = document.getElementById('view');
@@ -52,6 +53,7 @@ async function start() {
   }
 
   await guard('初期データの準備', seedIfEmpty)();
+  await guard('時間割の準備', () => ensureTimetables(DEFAULT_TIMETABLES))();
   await guard('クラス情報の読み込み', loadClasses)();
   guard('保存領域の確保', requestPersistentStorage)();
   registerServiceWorker();
@@ -73,15 +75,13 @@ async function start() {
   render();
 }
 
-/** はじめて開いたときだけ、初期データ（設定・クラス・時間割）を入れる */
+/** はじめて開いたときだけ、初期データ（設定・クラス）を入れる。時間割は ensureTimetables が入れる */
 async function seedIfEmpty() {
   const settings = await db.get('settings', 'app');
   if (settings) return;
   console.log('[app] はじめての起動なので初期データを入れます');
-  validateTimetable(DEFAULT_TIMETABLE);
   await db.put('settings', { ...DEFAULT_SETTINGS, createdAt: nowIso() });
   await db.putMany('classes', DEFAULT_CLASSES.map((c) => ({ ...c, updatedAt: nowIso() })));
-  await db.put('timetables', { ...DEFAULT_TIMETABLE, updatedAt: nowIso() });
 }
 
 async function loadClasses() {
@@ -294,9 +294,37 @@ async function renderLesson(date, period) {
 // -------------------------------------------------------------
 // 設定画面
 // -------------------------------------------------------------
+
+/** 時間割 1 つ分のカード（曜日が横、時限が縦の表） */
+function timetableCard(tt) {
+  const wds = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  const maxP = Math.max(...wds.map((w) => (tt.days[w] || []).length));
+  let rows = '';
+  for (let p = 1; p <= maxP; p++) {
+    rows += `<tr><th>${p}</th>${wds.map((w) => {
+      const s = (tt.days[w] || [])[p - 1];
+      if (!s) return '<td class="tt-none">―</td>';
+      const color = s.kind === 'lesson' ? classesById[s.classId]?.color : 'transparent';
+      return `<td class="tt-${s.kind}" style="--class-color:${color}">${esc(slotTitle(s))}</td>`;
+    }).join('')}</tr>`;
+  }
+  const from = tt.validFrom ? formatDate(tt.validFrom) : '';
+  const to = tt.validTo ? formatDate(tt.validTo) : '';
+  return `
+      <div class="card">
+        <h2>基本の時間割（${esc(tt.name)}）</h2>
+        ${from || to ? `<p>使う期間：${from}～${to}（日付で自動的に切り替わります）</p>` : ''}
+        <table class="tt-table">
+          <thead><tr><th></th>${wds.map((w) => `<th>${WEEKDAY_LABELS[w]}</th>`).join('')}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="hint">この時間割は、家で同期用のスプレッドシートの「${esc(SHEET.timetable(tt))}」シートを直し、上の「⇅ 同期」で取り込めます。</p>
+      </div>`;
+}
+
 async function renderSettings() {
   const settings = await db.get('settings', 'app');
-  const timetable = await pickTimetable(today());
+  const timetables = currentAndUpcoming(await db.getAll('timetables'), today()); // 今の学期と、これからの学期
   const counts = {};
   for (const name of Object.keys(db.STORES)) counts[name] = await db.count(name);
   const curricula = await db.getAll('curricula');
@@ -307,31 +335,11 @@ async function renderSettings() {
     storageText = `${(est.usage / 1024 / 1024).toFixed(1)} MB 使用中／${persisted ? '消されない設定になっています' : 'まだ「消されない設定」ではありません'}`;
   }
 
-  // 時間割の表（曜日が横、時限が縦）
-  const wds = ['mon', 'tue', 'wed', 'thu', 'fri'];
-  const maxP = Math.max(...wds.map((w) => (timetable.days[w] || []).length));
-  let ttRows = '';
-  for (let p = 1; p <= maxP; p++) {
-    ttRows += `<tr><th>${p}</th>${wds.map((w) => {
-      const s = (timetable.days[w] || [])[p - 1];
-      if (!s) return '<td class="tt-none">―</td>';
-      const color = s.kind === 'lesson' ? classesById[s.classId]?.color : 'transparent';
-      return `<td class="tt-${s.kind}" style="--class-color:${color}">${esc(slotTitle(s))}</td>`;
-    }).join('')}</tr>`;
-  }
-
   view.innerHTML = `
     <section class="settings-view">
       <h1>設定</h1>
 
-      <div class="card">
-        <h2>基本の時間割（${esc(timetable.name)}）</h2>
-        <table class="tt-table">
-          <thead><tr><th></th>${wds.map((w) => `<th>${WEEKDAY_LABELS[w]}</th>`).join('')}</tr></thead>
-          <tbody>${ttRows}</tbody>
-        </table>
-        <p class="hint">時間割は、家で同期用のスプレッドシートの「時間割」シートを直し、上の「⇅ 同期」で取り込めます。</p>
-      </div>
+      ${timetables.map(timetableCard).join('')}
 
       <div class="card">
         <h2>単元一覧</h2>
@@ -359,7 +367,6 @@ async function renderSettings() {
       <div class="card">
         <h2>このアプリについて</h2>
         <p>版：${APP_VERSION}（データの形：${settings?.schemaVersion ?? SCHEMA_VERSION}）</p>
-        <p>学期：${esc(settings?.termName || '')}　${settings?.termStart ? `${settings.termStart}～${settings.termEnd || ''}` : '（学期の期間は未設定）'}</p>
         <details>
           <summary>最近のエラー（${getErrorHistory().length}件）</summary>
           <pre class="error-history">${esc(getErrorHistory().join('\n\n') || 'ありません')}</pre>
@@ -410,6 +417,7 @@ async function renderSettings() {
     if (!confirm('本当に全部消しますか？元に戻せません。')) return;
     await db.clearAll();
     await seedIfEmpty();
+    await ensureTimetables(DEFAULT_TIMETABLES);
     await loadClasses();
     alert('消しました。最初の状態に戻りました。');
     go(`#/day/${today()}`);

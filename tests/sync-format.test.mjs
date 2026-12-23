@@ -9,7 +9,8 @@ import {
   timetableToRows, rowsToTimetable, canonTimetable, overridesToRows, rowsToOverrides, canonOverride,
   planToRows, rowsToPlan, canonPlan, applyPlan, normDate, normLessonRef, progressToRows, lessonsToRows,
 } from '../js/sync/sheets-format.js';
-import { DEFAULT_CLASSES, DEFAULT_TIMETABLE } from '../js/default-data.js';
+import { DEFAULT_CLASSES, DEFAULT_TIMETABLES } from '../js/default-data.js';
+const DEFAULT_TIMETABLE = DEFAULT_TIMETABLES[0]; // 2期の時間割で確かめる
 
 const classes = DEFAULT_CLASSES;
 

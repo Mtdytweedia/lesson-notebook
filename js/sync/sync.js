@@ -130,13 +130,12 @@ export async function runSync(token, onLog = () => {}) {
   // ---------------------------------------------------------
   // タブレットの中身を読む
   // ---------------------------------------------------------
-  const settings = await db.get('settings', 'app');
   const [classes, timetables, overrides, curricula, queues, lessons, inks, photos] = await Promise.all(
     ['classes', 'timetables', 'overrides', 'curricula', 'planQueues', 'lessons', 'inks', 'photos'].map((s) => db.getAll(s)),
   );
   classes.sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
-  const timetable = timetables.find((t) => t.id === settings?.activeTimetableId) || timetables[0];
-  if (!timetable) throw new Error('タブレットに時間割がありません。設定画面を確認してください。');
+  timetables.sort((a, b) => a.id.localeCompare(b.id)); // 学期の順（2026-2, 2026-3, …）
+  if (!timetables.length) throw new Error('タブレットに時間割がありません。設定画面を確認してください。');
   const itemsByGrade = new Map(curricula.map((c) => [c.grade, new Map(c.items.map((it) => [it.id, it]))]));
 
   // 予定のシートを作るクラス：進度を管理するクラス＋予定の列があるクラス
@@ -151,7 +150,7 @@ export async function runSync(token, onLog = () => {}) {
   await step('スプレッドシートを読む', async () => {
     sheetList = await api.getSheetList(meta.spreadsheetId);
     const titles = new Set(sheetList.map((s) => s.title));
-    const want = [SHEET.timetable, SHEET.overrides, ...planClasses.map((c) => SHEET.plan(c.id))].filter((t) => titles.has(t));
+    const want = [...timetables.map(SHEET.timetable), SHEET.overrides, ...planClasses.map((c) => SHEET.plan(c.id))].filter((t) => titles.has(t));
     remoteData = await api.readSheets(meta.spreadsheetId, want);
     remoteTime = (await api.getFile(meta.spreadsheetId, 'id,modifiedTime'))?.modifiedTime || null;
     return newSpreadsheet ? '新しいので中身はまだありません' : `${want.length} 枚のシートを読みました`;
@@ -170,28 +169,27 @@ export async function runSync(token, onLog = () => {}) {
     const pulled = [];
 
     // (a) 基本の時間割 -------------------------------------------
-    {
+    for (const timetable of timetables) {
+      const title = SHEET.timetable(timetable);
       const local = new Map([[timetable.id, canonTimetable(timetable)]]);
       let remote = new Map(local); // シートがなければ「変わっていない」とみなす
-      if (remoteData[SHEET.timetable]) {
-        const { value, errors } = rowsToTimetable(remoteData[SHEET.timetable], classes);
-        if (errors.length) { errors.forEach(warn); skipSheets.add(SHEET.timetable); }
-        else remote = new Map([[timetable.id, value]]);
+      if (remoteData[title]) {
+        const { value, errors } = rowsToTimetable(remoteData[title], classes, title);
+        if (errors.length) { errors.forEach(warn); skipSheets.add(title); continue; }
+        remote = new Map([[timetable.id, value]]);
       }
-      if (!skipSheets.has(SHEET.timetable)) {
-        const r = threeWayMerge({
-          base: pick(base.timetable, [timetable.id]), local, remote,
-          localTime: () => timetable.updatedAt, remoteTime, firstTime,
-        });
-        const merged = r.merged.get(timetable.id);
-        if (r.toLocal.length && merged) {
-          await db.put('timetables', { ...applyTimetable(timetable, merged), updatedAt: now });
-          pulled.push('基本の時間割');
-        }
-        r.conflicts.forEach((c) => summary.conflicts.push(`時間割：両方で直されていたので、${c.winner === 'local' ? 'タブレット' : 'スプレッドシート'}のほうを使いました`));
-        base.timetable = makeBase(new Map([[timetable.id, merged || local.get(timetable.id)]]));
-        timetable.days = applyTimetable(timetable, merged || local.get(timetable.id)).days; // あとでシートに書く中身
+      const r = threeWayMerge({
+        base: pick(base.timetable, [timetable.id]), local, remote,
+        localTime: () => timetable.updatedAt, remoteTime, firstTime,
+      });
+      const merged = r.merged.get(timetable.id) || local.get(timetable.id);
+      if (r.toLocal.length) {
+        await db.put('timetables', { ...applyTimetable(timetable, merged), updatedAt: now });
+        pulled.push(`基本の時間割（${timetable.name}）`);
       }
+      r.conflicts.forEach((c) => summary.conflicts.push(`${timetable.name}の時間割：両方で直されていたので、${c.winner === 'local' ? 'タブレット' : 'スプレッドシート'}のほうを使いました`));
+      base.timetable = { ...base.timetable, ...makeBase(new Map([[timetable.id, merged]])) };
+      timetable.days = applyTimetable(timetable, merged).days; // あとでシートに書く中身
     }
 
     // (b) 臨時変更 -----------------------------------------------
@@ -376,7 +374,7 @@ export async function runSync(token, onLog = () => {}) {
     // 書くシートの一覧（RAW＝書いたとおりの文字、USER＝日付やリンクとして読ませる）
     const raw = [
       { title: SHEET.howto, rows: howtoRows(appUrl) },
-      { title: SHEET.timetable, rows: timetableToRows(timetable, classes) },
+      ...timetables.map((t) => ({ title: SHEET.timetable(t), rows: timetableToRows(t, classes) })),
       { title: SHEET.overrides, rows: overridesToRows(overrides, classes) },
       ...curricula.sort((a, b) => a.grade - b.grade).map((c) => ({ title: SHEET.curriculum(c.grade), rows: curriculumToRows(c) })),
       ...planClasses.filter((c) => itemsByGrade.has(c.grade)).map((c) => ({
@@ -413,7 +411,7 @@ export async function runSync(token, onLog = () => {}) {
     for (const t of allTitles) {
       fmt.push({ repeatCell: { range: { sheetId: idOf.get(t), startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.93, green: 0.95, blue: 1 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } });
     }
-    fmt.push(listRule(idOf.get(SHEET.timetable), 1, 20, 1, 7, classWords));
+    for (const t of timetables) fmt.push(listRule(idOf.get(SHEET.timetable(t)), 1, 20, 1, 7, classWords));
     fmt.push(listRule(idOf.get(SHEET.overrides), 1, 500, 2, 3, classWords));
     for (const s of raw.filter((x) => x.grade)) {
       const sid = idOf.get(s.title);

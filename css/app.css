@@ -76,6 +76,7 @@ main { padding: 12px 16px 40px; max-width: 900px; margin: 0 auto; }
 }
 .slot[role="button"] { cursor: pointer; }
 .slot .period { font-size: 1.4rem; font-weight: bold; color: var(--gray); text-align: center; }
+.slot .period-time { display: block; font-size: 0.7rem; font-weight: normal; line-height: 1.25; }
 .slot .slot-title { font-weight: bold; }
 .slot .slot-sub { color: var(--gray); font-size: 0.85rem; }
 .slot .chev { color: var(--gray); font-size: 1.4rem; }

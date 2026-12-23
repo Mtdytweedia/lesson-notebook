@@ -176,6 +176,7 @@ await page.screenshot({ path: path.join(process.env.SHOT_DIR || '/tmp', 'sync-1.
 // --- 家でスプレッドシートを直す＋タブレットでも別のところを直す ---
 await new Promise((r) => setTimeout(r, 30));
 sh('時間割')[4][1] = '3年2組';                                    // 月曜 4 時間目：空き → 3年2組
+sh('時間割_2026年3期')[4][3] = '1年4組';                           // 3期の水曜 4 時間目：空き → 1年4組
 sh('臨時変更').push(['2026/12/10', '3', '3年3組', '入れ替え']);     // 臨時変更を足す
 const plan = sh('予定_3-2');
 plan.push(['1.5', '行事', '', '', '', '', 'テスト返し', '', '', '']); // 1 番目と 2 番目の間にテスト返し
@@ -194,12 +195,14 @@ const local = await page.evaluate(async () => {
   const db = await import('./js/db.js');
   return {
     mon: (await db.get('timetables', '2026-2')).days.mon,
+    wed3: (await db.get('timetables', '2026-3')).days.wed,
     ov: (await db.getAll('overrides')).map((o) => o.id).sort(),
     q: (await db.get('planQueues', '3-2')).entries.map((e) => `${e.itemId || e.eventId} ${e.part || ''}/${e.parts || ''}`),
   };
 });
 console.log('タブレットの予定:', local.q.join(' | '));
 check(local.mon[3]?.classId === '3-2', '家で直した時間割がタブレットに入る');
+check(local.wed3[3]?.classId === '1-4' && local.mon[0]?.classId === '1-4', '家で直した3期の時間割も、2期とは別にタブレットに入る');
 check(local.ov.join() === '2026-12-10_p3,2026-12-11_p0', '家で足した臨時変更と、タブレットで足した臨時変更の両方が残る');
 check(sh('臨時変更').some((r) => r[0] === '2026-12-11'), 'タブレットで足した臨時変更がシートに出る');
 check(local.q[1]?.startsWith('test-return'), 'テスト返しが 2 番目に入る');
