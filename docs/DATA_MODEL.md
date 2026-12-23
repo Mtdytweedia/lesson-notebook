@@ -61,6 +61,7 @@
     mon: [ slot, slot, ... ],         // 配列の 1 番目が 1 時間目。長さ＝その曜日の時限数
     tue: [...], wed: [...], thu: [...], fri: [...], sat: [], sun: []
   },
+  classLastDay: { '3-2': '2027-02-24' },  // 任意：学期の途中で終わるクラスの最後の授業日。次の日からそのコマは空き
   periodTimes: { mon: [['8:40', '9:30'], ...], ... },  // 任意：授業時間。1日表示の時限の下に出す
   updatedAt
 }
@@ -68,7 +69,7 @@
 
 - 学期ごとに 1 件。その日に使う時間割は `timetable.js` の `chooseTimetable()` が日付で選ぶ。どの期間にも入らない日（冬休みなど）は、全部のコマが `none` になる。
 - 予定は、いちばん後ろの学期の `validTo` まで並べる。
-- 新しい学期は `js/default-data.js` の `DEFAULT_TIMETABLES` に書き足す。起動のとき `ensureTimetables()` が、ない学期を足し、名前・期間・授業時間をそろえる（コマの中身 `days` は書きかえない）。
+- 新しい学期は `js/default-data.js` の `DEFAULT_TIMETABLES` に書き足す。起動のとき `ensureTimetables()` が、ない学期を足し、名前・期間・授業時間・`classLastDay` をそろえる（コマの中身 `days` は書きかえない）。
 
 ### slot（1 コマ）
 
@@ -165,7 +166,7 @@
 
 - 当てはめ始めるのは「いちばん新しい `done` の授業記録」の次のコマから（記録がなければ今日から）。
 - `status: 'cancelled'`（しなかった）のコマは飛ばす → その時間の予定は次の授業へ下がる。
-- いちばん後ろの学期の終わり（`timetables` の `validTo`）までに入りきらない枠は「学期内に入らない」と表示する。
+- いちばん後ろの学期の終わり（`timetables` の `validTo`。`classLastDay` のあるクラスはその日）までに入りきらない枠は「学期内に入らない」と表示する。
 - 祝日（`js/holidays.js`）は `getDaySchedule` で「その日全体なし」になる。祝日に授業をするときはコマごとの変更で入れ直す。
 - 前の授業のチェックを忘れたまま後の授業にチェックすると、前のコマを「した／しなかった」のどちらにするか聞く（順番がずれないため）。
 - 画面から使う関数：`getPlanForRange(from, to)`、`setLessonDone(date, period, done)`、`setLessonCancelled(date, period)`、`getLessonPlan`、`getProgress`、`ops.*`。

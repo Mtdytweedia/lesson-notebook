@@ -13,7 +13,7 @@
 // =============================================================
 
 import * as db from './db.js';
-import { getDaySchedule, chooseTimetable, lastTermEnd } from './timetable.js';
+import { getDaySchedule, chooseTimetable, lastTermEnd, classEnd } from './timetable.js';
 import { today, addDays, nowIso, lessonId, EVENT_PRESETS, splitUnitsByGrade } from './schema.js';
 import * as core from './plan-core.js';
 
@@ -361,7 +361,9 @@ export async function getProgress(classId) {
   return {
     cls: p.cls, queue: p.queue, items: p.items, itemById: p.itemById,
     chapters: core.chapterSummary(p.queue, p.items, p.lessons),
-    result: p.result, lessons: p.lessons, horizon: plans.to,
+    result: p.result, lessons: p.lessons,
+    // このクラスの最後の授業日（3年生は学期の途中で終わることがある）
+    horizon: classEnd(plans.ctx.timetables, classId) || plans.to,
   };
 }
 
